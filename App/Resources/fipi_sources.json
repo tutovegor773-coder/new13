@@ -1,0 +1,62 @@
+{
+  "title": "Официальные источники ФИПИ",
+  "checked": "2026-12-19",
+  "note": "Номера позиций относятся к КИМ соответствующего года. Внутренние идентификаторы карточек открытого банка не совпадают с номерами КИМ. Встроенные условия приложения — самостоятельные учебные аналоги с решениями, а не дословные копии банка ФИПИ.",
+  "official_pages": {
+    "oge_bank_landing": "https://fipi.ru/oge/otkrytyy-bank-zadaniy-oge",
+    "ege_bank_landing": "https://fipi.ru/ege/otkrytyy-bank-zadaniy-ege",
+    "oge_2027_changes": "https://doc.fipi.ru/oge/demoversii-specifikacii-kodifikatory/2027/Izmeneniya_KIM_OGE_2027.pdf",
+    "ege_2027_changes": "https://doc.fipi.ru/ege/demoversii-specifikacii-kodifikatory/2027/Izmeneniya_KIM_EGE_2027.pdf",
+    "oge_documents": "https://fipi.ru/oge/demoversii-specifikacii-kodifikatory",
+    "ege_documents": "https://fipi.ru/ege/demoversii-specifikacii-kodifikatory",
+    "oge_navigator": "https://fipi.ru/navigator-podgotovki/navigator-oge",
+    "ege_navigator": "https://fipi.ru/navigator-podgotovki/navigator-ege"
+  },
+  "banks": {
+    "oge": {
+      "label": "Открытый банк заданий ОГЭ",
+      "default_url": "https://oge.fipi.ru/bank/index.php?crproj=BD98FF424631BFE24D6010A4B1266CA8",
+      "subject_projects": {
+        "russian": "https://oge.fipi.ru/bank/index.php?proj=2F5EE3B12FE2A0EA40B06BF61A015416",
+        "math": "https://oge.fipi.ru/bank/index.php?proj=DE0E276E497AB3784C3FC4CC20248DC0",
+        "physics": "https://oge.fipi.ru/bank/index.php?proj=B24AFED7DE6AB5BC461219556CCA4F9B"
+      }
+    },
+    "ege": {
+      "label": "Открытый банк заданий ЕГЭ",
+      "default_url": "https://ege.fipi.ru/bank/",
+      "subject_projects": {
+        "russian": "https://ege.fipi.ru/bank/index.php?proj=F6298F3470D898D043E18BC680F60434",
+        "math_profile": "https://ege.fipi.ru/bank/index.php?proj=AC437B34557F88EA4115D2F374B0A07B",
+        "math_basic": "https://ege.fipi.ru/bank/index.php?proj=E040A72A1A3DABA14C90C97E0B6EE7DC8",
+        "english": "https://ege.fipi.ru/bank/index.php?proj=4B53A6CB75B0B5E1427E596EB4931A2A"
+      }
+    }
+  },
+  "position_counts_2027": {
+    "oge": {
+      "physics": 22,
+      "russian": 13,
+      "math": 25,
+      "history": 23,
+      "social": 20,
+      "english": 38
+    },
+    "ege": {
+      "physics": 26,
+      "russian": 27,
+      "math_profile": 19,
+      "math_basic": 21,
+      "history": 22,
+      "social": 25,
+      "english": 42
+    }
+  },
+  "changes_2027": {
+    "oge_history": "24 → 23 задания: исключено старое задание №21 на причинно-следственные связи.",
+    "oge_social": "24 → 20 заданий; изменилась последовательность ряда позиций; №17 — развёрнутый анализ социальной информации с выводами и аргументами; осталось три задания с развёрнутым ответом на основе текста.",
+    "oge_russian": "Структура КИМ не изменилась; в сочинениях 13.1–13.3 пояснение примеров из текста стало обязательным. Максимум за сочинение увеличен с 7 до 8 баллов, по критерию СК2 — с 3 до 4 баллов. Максимальный первичный балл за всю работу увеличен с 37 до 38.",
+    "ege_history": "21 → 22 задания; на позиции 15 добавлена работа с источником по всеобщей истории; задание 20 (ранее №19) проверяет понимание и использование исторических понятий; задание 22 (ранее №21) — два аргумента по истории России.",
+    "other_subjects": "В опубликованной справке ФИПИ указано отсутствие существенных структурных изменений для остальных перечисленных предметов."
+  }
+}
