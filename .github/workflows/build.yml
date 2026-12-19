@@ -1,0 +1,169 @@
+name: SchoolPlanner iOS build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schoolplanner-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build on macOS 15 Intel
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ANALYTICS: 1
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select and verify Xcode
+        run: |
+          set -euo pipefail
+          test -d "$DEVELOPER_DIR"
+          sudo xcode-select --switch "$DEVELOPER_DIR"
+          sw_vers
+          xcodebuild -version
+          test "$(uname -m)" = "x86_64"
+
+      - name: Install XcodeGen and ldid
+        run: |
+          set -euo pipefail
+          BIN="$RUNNER_TEMP/schoolplanner-tools/bin"
+          mkdir -p "$BIN" "$RUNNER_TEMP/xcodegen"
+
+          if curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+              https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip; then
+            unzip -oq "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xcodegen"
+            XG="$(find "$RUNNER_TEMP/xcodegen" -type f -name xcodegen -print -quit)"
+            test -n "$XG"
+            chmod +x "$XG"
+            echo "$(dirname "$XG")" >> "$GITHUB_PATH"
+          else
+            brew install xcodegen
+          fi
+
+          if curl -fsSL --retry 3 -o "$BIN/ldid" \
+              "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_macosx_x86_64"; then
+            chmod +x "$BIN/ldid"
+            echo "$BIN" >> "$GITHUB_PATH"
+          else
+            brew install ldid
+          fi
+
+      - name: Validate source, JSON resources and project manifest
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for path in Path("App/Resources").glob("*.json"):
+              with path.open(encoding="utf-8") as f:
+                  json.load(f)
+              print(f"JSON OK: {path}")
+          required = [
+              "App/Resources/intro.m4a",
+              "App/Resources/chess_ambient.m4a",
+              "App/Resources/fipi_sources.json",
+              "App/Resources/exam_catalog_2027.json",
+              "App/Assets.xcassets/Contents.json",
+              "App/Assets.xcassets/EarthOrbit.imageset/Contents.json",
+              "App/Assets.xcassets/EarthOrbit.imageset/earth-orbit.jpg",
+              "project.yml",
+          ]
+          for item in required:
+              if not Path(item).is_file():
+                  raise SystemExit(f"Missing required file: {item}")
+          PY
+          python3 Tools/validate_exam_catalog.py
+
+          for file in App/*.swift Shared/*.swift Widget/*.swift; do
+            swiftc -frontend -parse "$file"
+          done
+          echo "Swift syntax: OK"
+
+      - name: Chess engine regression tests
+        run: bash Tools/test_chess_engine.sh
+
+      - name: Generate Xcode project
+        run: |
+          set -euo pipefail
+          xcodegen
+          test -d SchoolPlanner.xcodeproj
+
+      - name: Build Release for iOS (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project SchoolPlanner.xcodeproj \
+            -scheme SchoolPlanner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/SchoolPlannerDerivedData" \
+            -parallelizeTargets \
+            -jobs "$(sysctl -n hw.ncpu)" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee "$RUNNER_TEMP/build.log"
+
+      - name: Verify app bundle and inject app-group entitlements
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/SchoolPlannerDerivedData/Build/Products/Release-iphoneos/SchoolPlanner.app"
+          test -d "$APP"
+          test -f "$APP/intro.m4a"
+          test -f "$APP/chess_ambient.m4a"
+          test -f "$APP/fipi_sources.json"
+          test -f "$APP/Assets.car"
+
+          ldid -SApp/SchoolPlanner.entitlements "$APP/SchoolPlanner"
+          test -d "$APP/PlugIns/SchoolPlannerWidget.appex"
+          WIDGET="$APP/PlugIns/SchoolPlannerWidget.appex"
+          ldid -SWidget/SchoolPlannerWidget.entitlements "$WIDGET/SchoolPlannerWidget"
+          ldid -e "$APP/SchoolPlanner"
+          ldid -e "$WIDGET/SchoolPlannerWidget"
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/SchoolPlannerDerivedData/Build/Products/Release-iphoneos/SchoolPlanner.app"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/SchoolPlanner.ipa" Payload)
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$GITHUB_WORKSPACE/SchoolPlanner-App.zip"
+          ls -lh SchoolPlanner.ipa SchoolPlanner-App.zip
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchoolPlanner-iOS-${{ github.run_number }}
+          path: |
+            SchoolPlanner.ipa
+            SchoolPlanner-App.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SchoolPlanner-build-log-${{ github.run_number }}
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
+          retention-days: 7
